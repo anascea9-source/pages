@@ -641,3 +641,7 @@ h1 span:nth-child(4) {
   -webkit-mask-image: repeating-linear-gradient(115deg, #000 0 9px, transparent 9px 10.5px);
   mask-image: repeating-linear-gradient(115deg, #000 0 9px, transparent 9px 10.5px);
 }
+.contact { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 18px 0 0; text-align: left; }
+.contact a { display: inline-flex; align-items: center; gap: 8px; }
+.contact svg { width: 20px; height: 20px; }
+.ip-paris { display: block; width: 100%; max-width: 620px; height: auto; margin: 28px 0 0; }
