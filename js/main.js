@@ -350,17 +350,17 @@ const setupBooking = (form) => {
     }),
   );
   form.addEventListener("input", (e) => {
-    if (!result.contains(e.target)) result.hidden = true;
+    result.hidden = true;
+    status.textContent = "";
   });
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (selected.length !== needed()) {
       status.textContent =
         needed() === 1 ? "Please choose a day." : "Please choose 3 days.";
       return;
     }
-    status.textContent = "";
     const data = new FormData(form);
     const dates = [...selected].sort();
     const body = [
@@ -377,24 +377,40 @@ const setupBooking = (form) => {
     ]
       .filter((line) => line !== null)
       .join("\n");
-    result.querySelector("textarea").value = body;
+    const subject = "Booking request - " + dates[0];
+    result.querySelector(".booking-wa").href =
+      "https://wa.me/33612366135?text=" + encodeURIComponent(body);
     result.querySelector(".booking-mail").href =
       "mailto:anashatay99@gmail.com?subject=" +
-      encodeURIComponent("Booking request - " + dates[0]) +
-      "&body=" + encodeURIComponent(body);
-    result.hidden = false;
-    result.scrollIntoView({ block: "nearest" });
-  });
-
-  form.querySelector("[data-copy]").addEventListener("click", async () => {
-    const area = result.querySelector("textarea");
+      encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+    result.hidden = true;
+    const send = form.querySelector('[type="submit"]');
+    send.disabled = true;
+    status.textContent = "Sending...";
     try {
-      await navigator.clipboard.writeText(area.value);
-      status.textContent = "Message copied.";
+      const response = await fetch(
+        "https://formsubmit.co/ajax/anashatay99@gmail.com",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            _subject: subject,
+            name: data.get("student"),
+            email: data.get("email"),
+            message: body,
+          }),
+        },
+      );
+      const answer = await response.json();
+      if (!response.ok || String(answer.success) !== "true") throw new Error();
+      status.textContent =
+        "Request sent. The booking is confirmed only once I reply.";
     } catch (err) {
-      area.select();
-      status.textContent = "Press Ctrl+C or Cmd+C to copy.";
+      status.textContent =
+        "The message could not be sent. Please use one of the options below.";
+      result.hidden = false;
     }
+    send.disabled = false;
   });
 
   render();
