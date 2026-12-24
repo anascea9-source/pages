@@ -379,7 +379,8 @@ const setupBooking = (form) => {
       .join("\n");
     const subject = "Booking request - " + dates[0];
     result.querySelector(".booking-wa").href =
-      "https://wa.me/33612366135?text=" + encodeURIComponent(body);
+      form.closest(".booking").querySelector(".wa-link").href +
+      "?text=" + encodeURIComponent(body);
     result.querySelector(".booking-mail").href =
       "mailto:anashatay99@gmail.com?subject=" +
       encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
