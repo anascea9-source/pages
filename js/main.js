@@ -244,6 +244,162 @@ document.querySelectorAll(".paper-animation").forEach((figure) => {
 });
 const vault = document.getElementById("private");
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+// Each access code opens its own encrypted block ("" = original, "2" = offers).
+const openBlock = async (base, suffix) => {
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt: bytes(vault.dataset["salt" + suffix]),
+      iterations: 600000,
+    },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["decrypt"],
+  );
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: bytes(vault.dataset["iv" + suffix]) },
+    key,
+    bytes(vault.dataset["blob" + suffix]),
+  );
+  return new TextDecoder().decode(plain);
+};
+
+const setupBooking = (form) => {
+  if (!form) return;
+  const grid = form.querySelector("[data-cal-grid]");
+  const title = form.querySelector("[data-cal-title]");
+  const prev = form.querySelector("[data-cal-prev]");
+  const help = form.querySelector(".cal-help");
+  const status = form.querySelector(".booking-status");
+  const result = form.querySelector(".booking-result");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let month = new Date(today.getFullYear(), today.getMonth(), 1);
+  let selected = [];
+
+  const offer = () => form.querySelector('input[name="offer"]:checked');
+  const needed = () => Number(offer().dataset.days);
+  const iso = (d) =>
+    [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, "0"))
+      .join("-");
+  const long = (s) =>
+    new Date(s + "T12:00").toLocaleDateString("en-GB", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  const cell = (tag, text) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    return el;
+  };
+
+  const render = () => {
+    title.textContent = month.toLocaleDateString("en-GB", {
+      month: "long",
+      year: "numeric",
+    });
+    prev.disabled = month <= today;
+    grid.replaceChildren(
+      ...["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => cell("span", d)),
+    );
+    const offset = (month.getDay() + 6) % 7;
+    for (let i = 0; i < offset; i++) grid.append(cell("span", ""));
+    const last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    for (let n = 1; n <= last; n++) {
+      const date = new Date(month.getFullYear(), month.getMonth(), n);
+      const key = iso(date);
+      const button = cell("button", n);
+      button.type = "button";
+      button.disabled = date <= today;
+      button.setAttribute("aria-label", long(key));
+      button.setAttribute("aria-pressed", String(selected.includes(key)));
+      button.addEventListener("click", () => {
+        if (selected.includes(key)) selected = selected.filter((d) => d !== key);
+        else selected = [...selected, key].slice(-needed());
+        result.hidden = true;
+        render();
+        grid.querySelector('[aria-label="' + long(key) + '"]').focus();
+      });
+      grid.append(button);
+    }
+    help.textContent =
+      (needed() === 1 ? "Choose a day" : "Choose 3 days") +
+      " (" + selected.length + " / " + needed() + " selected)";
+  };
+
+  const move = (step) => {
+    month = new Date(month.getFullYear(), month.getMonth() + step, 1);
+    render();
+  };
+  prev.addEventListener("click", () => move(-1));
+  form.querySelector("[data-cal-next]").addEventListener("click", () => move(1));
+
+  form.querySelectorAll('input[name="offer"]').forEach((radio) =>
+    radio.addEventListener("change", () => {
+      selected = selected.slice(-needed());
+      const hours = form.querySelector("[data-hours]");
+      hours.hidden = needed() > 1;
+      hours.querySelector("input").disabled = needed() > 1;
+      render();
+    }),
+  );
+  form.addEventListener("input", (e) => {
+    if (!result.contains(e.target)) result.hidden = true;
+  });
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (selected.length !== needed()) {
+      status.textContent =
+        needed() === 1 ? "Please choose a day." : "Please choose 3 days.";
+      return;
+    }
+    status.textContent = "";
+    const data = new FormData(form);
+    const dates = [...selected].sort();
+    const body = [
+      "Hello Anas,",
+      "",
+      "I would like to book: " + offer().value,
+      "Date(s): " + dates.map(long).join("; "),
+      "Start time: " + data.get("time"),
+      needed() === 1 ? "Hours: " + data.get("hours") : null,
+      "Name: " + data.get("student"),
+      "Email: " + data.get("email"),
+      data.get("town") ? "Town: " + data.get("town") : null,
+      data.get("message") ? "Topic: " + data.get("message") : null,
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+    result.querySelector("textarea").value = body;
+    result.querySelector(".booking-mail").href =
+      "mailto:anashatay99@gmail.com?subject=" +
+      encodeURIComponent("Booking request - " + dates[0]) +
+      "&body=" + encodeURIComponent(body);
+    result.hidden = false;
+    result.scrollIntoView({ block: "nearest" });
+  });
+
+  form.querySelector("[data-copy]").addEventListener("click", async () => {
+    const area = result.querySelector("textarea");
+    try {
+      await navigator.clipboard.writeText(area.value);
+      status.textContent = "Message copied.";
+    } catch (err) {
+      area.select();
+      status.textContent = "Press Ctrl+C or Cmd+C to copy.";
+    }
+  });
+
+  render();
+};
+
 vault.querySelector("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.target,
@@ -257,24 +413,10 @@ vault.querySelector("form").addEventListener("submit", async (e) => {
       false,
       ["deriveKey"],
     );
-    const key = await crypto.subtle.deriveKey(
-      {
-        name: "PBKDF2",
-        hash: "SHA-256",
-        salt: bytes(vault.dataset.salt),
-        iterations: 600000,
-      },
-      base,
-      { name: "AES-GCM", length: 256 },
-      false,
-      ["decrypt"],
-    );
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: bytes(vault.dataset.iv) },
-      key,
-      bytes(vault.dataset.blob),
-    );
-    vault.querySelector(".content").innerHTML = new TextDecoder().decode(plain);
+    const html = await openBlock(base, "2").catch(() => openBlock(base, ""));
+    const content = vault.querySelector(".content");
+    content.innerHTML = html;
+    setupBooking(content.querySelector(".booking-form"));
     status.textContent = "";
     form.hidden = true;
   } catch (err) {

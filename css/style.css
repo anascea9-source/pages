@@ -645,3 +645,24 @@ h1 span:nth-child(4) {
 .contact a { display: inline-flex; align-items: center; gap: 8px; }
 .contact svg { width: 20px; height: 20px; }
 .ip-paris { display: block; width: 100%; max-width: 620px; height: auto; margin: 28px 0 0; }
+
+/* Private lessons: offers and booking calendar */
+.booking [hidden] { display: none !important; }
+.booking h4 { font: 400 1.35rem/1.3 "Young Serif", Georgia, serif; color: var(--accent); margin: 28px 0 10px; }
+.offers { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 16px; }
+.offers li { flex: 1 1 180px; border-top: 3px solid var(--accent); border-bottom: 1px solid var(--rule); padding: 10px 0; }
+.offers b { display: block; color: var(--accent); font-size: 2rem; line-height: 1.2; }
+.booking fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.booking legend { padding: 0; font-weight: 700; }
+.calendar { max-width: 380px; margin-bottom: 20px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+#private .cal-grid button { padding: 6px 0; color: var(--ink); }
+#private .cal-grid button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+#private .booking button:disabled { color: var(--rule); cursor: default; }
+.booking-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; margin-bottom: 16px; }
+.booking-fields input, .booking-fields textarea { display: block; width: 100%; }
+.booking-fields .wide { grid-column: 1 / -1; }
+.booking textarea { font: inherit; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+.booking-result textarea { width: 100%; }
+.booking-mail { margin-right: 16px; }
